@@ -1,0 +1,45 @@
+name: Tests
+
+# Everything here is done in under a minute. Keep it so.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
+    timeout-minutes: 2
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {python: "3.9", fastapi: "fastapi==0.100.0 httpx~=0.27.0", os: ubuntu-24.04}     # 3.9 isn't on the newest machines
+          - {python: "3.12", fastapi: "fastapi~=0.115.0"}
+          - {python: "3.14", fastapi: "fastapi"}
+          - {python: "3.15", fastapi: "fastapi"}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "${{ matrix.python }}"}
+      - run: pip install ${{ matrix.fastapi }} httpx itsdangerous uvicorn -e .
+      - run: python -m unittest
+
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.14"}
+      - run: pip install ruff build twine
+      - run: ruff check .
+      - run: python -m build && twine check --strict dist/*
